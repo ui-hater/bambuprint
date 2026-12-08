@@ -83,9 +83,8 @@ enum Command {
     },
     /// Print a file on a cloud printer, slicing it first if needed
     Print(PrintArgs),
-    /// View or change saved settings
-    #[command(subcommand)]
-    Config(ConfigCmd),
+    /// View or change saved settings (`config -i` to change them from numbered menus)
+    Config(ConfigArgs),
 }
 
 #[derive(Subcommand)]
@@ -213,14 +212,33 @@ struct PrintArgs {
     slicing: SliceArgs,
 }
 
+#[derive(Args)]
+#[command(args_conflicts_with_subcommands = true)]
+struct ConfigArgs {
+    /// Pick a setting from a numbered menu and change it (same as `config set` with no key)
+    #[arg(short, long)]
+    interactive: bool,
+    #[command(subcommand)]
+    cmd: Option<ConfigCmd>,
+}
+
 #[derive(Subcommand)]
 enum ConfigCmd {
-    /// Print the saved settings and file locations
+    /// Print the saved settings and file locations (the default)
     Show,
     /// Set a value: region (global|china), slicer, default-printer, browser,
     /// ams-mode (auto|ask|external), machine, process, filament (comma-separated),
-    /// plate (textured|cool|eng|hot|supertack)
-    Set { key: String, value: String },
+    /// plate (textured|cool|eng|hot|supertack).
+    ///
+    /// Leave out the value to choose it from a numbered list or a prompt;
+    /// leave out the key too to pick the setting from a menu.
+    Set {
+        key: Option<String>,
+        value: Option<String>,
+        /// Ask for the value even if KEY is given (needs no VALUE)
+        #[arg(short, long, conflicts_with = "value")]
+        interactive: bool,
+    },
     /// Clear a value
     Unset { key: String },
 }
@@ -348,7 +366,17 @@ fn run(cli: Cli) -> Result<()> {
             Ok(())
         }
         Command::Print(args) => print_cmd(&paths, &settings, args),
-        Command::Config(cmd) => config_cmd(&paths, &mut settings, cmd),
+        Command::Config(args) => {
+            let cmd = match (args.interactive, args.cmd) {
+                (true, _) => ConfigCmd::Set {
+                    key: None,
+                    value: None,
+                    interactive: true,
+                },
+                (false, cmd) => cmd.unwrap_or(ConfigCmd::Show),
+            };
+            config_cmd(&paths, &mut settings, cmd)
+        }
     }
 }
 
@@ -805,7 +833,22 @@ fn config_cmd(paths: &Paths, settings: &mut Settings, cmd: ConfigCmd) -> Result<
             crate::outln!("session dir:     {}", paths.agent_dir.display());
             return Ok(());
         }
-        ConfigCmd::Set { key, value } => match key.as_str() {
+        ConfigCmd::Set { key: None, .. } => return setup::edit_menu(paths, settings),
+        ConfigCmd::Set {
+            key: Some(key),
+            value: None,
+            ..
+        } => {
+            setup::edit_key(paths, settings, &key)?;
+            let key = setup::canonical_key(&key).unwrap_or_default();
+            crate::outln!("Saved: {key} = {}", setup::current_value(settings, key));
+            return Ok(());
+        }
+        ConfigCmd::Set {
+            key: Some(key),
+            value: Some(value),
+            ..
+        } => match key.as_str() {
             "region" => {
                 settings.region = match value.to_lowercase().as_str() {
                     "global" | "us" => Region::Global,

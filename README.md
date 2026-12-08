@@ -28,6 +28,35 @@ Each step also has its own command: `bambuprint login` (browser; `--password` fo
 `--browser CMD` or `config set browser CMD` for another browser), `bambuprint slicer install`,
 `bambuprint plugin install`, and `bambuprint config set ...`.
 
+### Changing settings later
+
+```sh
+bambuprint config                     # show every setting and where files live
+bambuprint config -i                  # menu of settings: pick one, change it, repeat until Done
+bambuprint config set filament        # no value: choose from a numbered list (or a prompt)
+bambuprint config set filament "Bambu PETG Basic @BBL A1"   # with a value: set it directly
+bambuprint config unset filament      # back to the default
+```
+
+`config set KEY` asks with the same menus as `setup`. `config set` with no key, `config set -i` and
+`config -i` all open the settings menu. The keys are:
+
+| Key | Value given directly | Asked interactively as |
+|---|---|---|
+| `region` | `global` or `china` | numbered list |
+| `slicer` | path to `bambu-studio` or its AppImage | list: keep, download the latest, use a found install, or enter a path |
+| `default-printer` (alias `printer`) | printer name, name prefix or serial | list of the printers on your account (needs sign-in) |
+| `browser` | browser command for sign-in, default `firefox` | prompt |
+| `ams-mode` (alias `ams`) | `auto`, `ask` or `external` | numbered list |
+| `machine` | machine preset, e.g. `"Bambu Lab A1 0.4 nozzle"` | printer model, then nozzle. If the saved process or filament doesn't fit the new printer, you're asked for those too. |
+| `plate` (aliases `plate-type`, `bed-type`) | `textured`, `cool`, `eng`, `hot` or `supertack` | numbered list |
+| `process` | process preset, e.g. `"0.20mm Standard @BBL A1"` | list of presets made for the saved machine |
+| `filament` (alias `filaments`) | filament preset(s), comma-separated, one per colour | material, then filament. Repeat for multi-colour models, or read what's loaded in the default printer's AMS. |
+
+`machine`, `process` and `filament` apply to plain models (STL, STEP, OBJ). `.3mf` projects keep their own
+settings unless you pass `--machine`, `--process` or `--filament`. Slice with the filament that's actually
+loaded: the preset sets nozzle and bed temperatures, cooling and maximum flow.
+
 ### How browser sign-in works
 
 bambuprint listens on `http://localhost:13618`, the same port Bambu Studio uses. It then opens

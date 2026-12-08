@@ -126,6 +126,8 @@ All three paths end in `activate`, which looks up the profile and then calls `ch
 
 `menu::choose` shows numbered options; Enter takes the default. Prompts go to stderr. The setup steps are
 plain functions over `&mut Settings`, saved after each step.
+`config set KEY` without a value (and `config -i`) reuses those pickers through `setup::edit_key`/`edit_menu`;
+`setup::KEYS` lists the keys, so a new setting needs an entry there plus arms in `config_cmd`'s set/unset.
 
 ## Testing limits
 
