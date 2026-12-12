@@ -110,7 +110,8 @@ bambuprint status
 ### Filament mapping
 
 By default, `print` reads the printer's AMS over MQTT. Each filament on the plate goes to a loaded tray
-of the same material, choosing the closest colour. With `ams-mode` set to `ask` (in setup, or
+of the same material, choosing the closest colour. If colours are equally close, a tray with the
+same filament ID (`tray_info_idx`) as the slice wins the tie. With `ams-mode` set to `ask` (in setup, or
 `config set ams-mode ask`), it shows a numbered list of trays for each filament instead. To override
 this for one print:
 
