@@ -11,6 +11,8 @@ use std::path::Path;
 pub struct Filament {
     /// 1-based filament slot in the project.
     pub id: u32,
+    /// Bambu filament ID in the slice (e.g. GFA00), when known.
+    pub info_idx: String,
     pub kind: String,
     pub color: String,
     pub used_g: String,
@@ -111,6 +113,7 @@ pub fn read(path: &Path) -> Result<Project> {
                 .filter_map(|a| {
                     Some(Filament {
                         id: a.get("id")?.parse().ok()?,
+                        info_idx: a.get("tray_info_idx").cloned().unwrap_or_default(),
                         kind: a.get("type").cloned().unwrap_or_default(),
                         color: a.get("color").cloned().unwrap_or_default(),
                         used_g: a.get("used_g").cloned().unwrap_or_default(),

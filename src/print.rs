@@ -230,7 +230,10 @@ pub fn auto_map(plate: &Plate, report: &Map<String, Value>) -> Result<Vec<(u32, 
         let best = loaded
             .iter()
             .filter(|t| t.kind.eq_ignore_ascii_case(&f.kind) && !used.contains(&t.slot))
-            .min_by_key(|t| color_distance(&f.color, &t.color));
+            .min_by_key(|t| {
+                let id_matches = !f.info_idx.is_empty() && f.info_idx == t.info_idx;
+                (color_distance(&f.color, &t.color), !id_matches)
+            });
         match best {
             Some(t) => {
                 used.push(t.slot);
@@ -544,12 +547,14 @@ mod tests {
             filaments: vec![
                 Filament {
                     id: 1,
+                    info_idx: "GFA00".into(),
                     kind: "PLA".into(),
                     color: "#FFFFFF".into(),
                     used_g: "1".into(),
                 },
                 Filament {
                     id: 3,
+                    info_idx: String::new(),
                     kind: "PETG".into(),
                     color: "#FF0000".into(),
                     used_g: "1".into(),
@@ -579,7 +584,7 @@ mod tests {
     fn auto_maps_by_type_and_colour() {
         let report = json!({
             "ams": {"ams": [{"id": "0", "tray": [
-                {"id": "0", "tray_type": "PLA", "tray_color": "000000FF"},
+                {"id": "0", "tray_type": "PLA", "tray_color": "000000FF", "tray_info_idx": "GFA00"},
                 {"id": "1", "tray_type": "PLA", "tray_color": "FEFEFEFF"},
                 {"id": "2", "tray_type": "PETG", "tray_color": "EE1111FF"},
                 {"id": "3"}
@@ -587,6 +592,25 @@ mod tests {
         });
         let pairs = auto_map(&plate(), report.as_object().unwrap()).unwrap();
         assert_eq!(pairs, vec![(1, Slot::Ams(1)), (3, Slot::Ams(2))]);
+    }
+
+    #[test]
+    fn auto_map_breaks_colour_ties_by_filament_id() {
+        let mut p = plate();
+        p.filaments.truncate(1);
+        let report = json!({
+            "ams": {"ams": [{"id": "0", "tray": [
+                {"id": "0", "tray_type": "PLA", "tray_color": "FFFFFFFF", "tray_info_idx": "GFA18"},
+                {"id": "1", "tray_type": "PLA", "tray_color": "FFFFFFFF", "tray_info_idx": "GFA00"},
+                {"id": "2", "tray_type": "PLA", "tray_color": "FFFFFFFF"}
+            ]}]}
+        });
+        let report = report.as_object().unwrap();
+        assert_eq!(auto_map(&p, report).unwrap(), vec![(1, Slot::Ams(1))]);
+
+        // Missing IDs must not give an unlabelled tray priority.
+        p.filaments[0].info_idx.clear();
+        assert_eq!(auto_map(&p, report).unwrap(), vec![(1, Slot::Ams(0))]);
     }
 
     #[test]
